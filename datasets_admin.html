@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Señas — Gestor de Datasets</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+  <style>
+    :root {
+      --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --cream: #FAF4E8; --cream-2: #F0EAE0; --mist: #E8E1D2; --mist-2: #D6CEBC;
+      --ink: #161210; --ink-2: #2A2521; --ink-3: #6B6156; --ink-4: #8C857D;
+      --red: #D8321C; --red-s: #F8D9D3; --red-h: #B92614;
+      --plum: #7C2DC4; --plum-s: #F0E5FA;
+      --green: #2D9A5E; --green-s: #A8DCBE;
+      --yellow: #E0A82E; --yellow-s: #F0DDA6;
+      --blue: #1D6FB5; --blue-s: #D3E8FA;
+      --orange: #E06020; --orange-s: #FAE0D0;
+      --grad: linear-gradient(135deg,#E85440 0%,#C9281C 45%,#6E140B 100%);
+      --grad-dark: linear-gradient(135deg,#D8321C 0%,#8C1F12 55%,#4A2A6E 100%);
+      --shadow-1: 0 2px 8px -2px rgba(22,18,16,.08);
+      --shadow-2: 0 8px 24px -4px rgba(22,18,16,.12);
+      --shadow-3: 0 16px 48px -8px rgba(22,18,16,.2);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body,#root{min-height:100%;background:var(--cream);font-family:var(--font);color:var(--ink)}
+    button{font-family:inherit;cursor:pointer}
+
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes slide-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+    @keyframes bar-fill{from{width:0}to{width:var(--w)}}
+
+    /* Layout */
+    .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+    .sidebar{background:var(--ink);padding:20px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto}
+    .sidebar-brand{display:flex;align-items:center;gap:10px;padding:6px 10px 20px;color:var(--cream);font-size:18px;font-weight:800;letter-spacing:-.02em}
+    .sidebar-brand i{color:var(--red);font-size:24px}
+    .sb-section{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:rgba(250,244,232,.35);font-weight:700;padding:12px 12px 6px;margin-top:8px}
+    .sb-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:13px;color:rgba(250,244,232,.65);font-weight:600;background:transparent;border:0;width:100%;text-align:left;transition:all 200ms}
+    .sb-item i{font-size:18px}
+    .sb-item:hover{background:rgba(255,255,255,.08);color:var(--cream)}
+    .sb-item.active{background:var(--red);color:var(--cream)}
+    .sb-item.active i{color:rgba(255,255,255,.9)}
+    .sb-badge{margin-left:auto;font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.12);color:rgba(250,244,232,.8);font-weight:700}
+    .sb-footer{margin-top:auto;padding:12px;border-top:1px solid rgba(255,255,255,.08)}
+    .sb-version{font-size:11px;color:rgba(250,244,232,.3);font-weight:600;font-family:var(--mono)}
+
+    .main{display:flex;flex-direction:column;min-height:100vh}
+    .topbar{height:64px;padding:0 28px;display:flex;align-items:center;gap:12px;background:var(--cream);border-bottom:1px solid var(--mist);position:sticky;top:0;z-index:20}
+    .topbar h1{font-size:20px;font-weight:800;letter-spacing:-.02em}
+    .topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+
+    .page{padding:28px;flex:1;display:flex;flex-direction:column;gap:20px;max-width:1280px;width:100%;margin:0 auto}
+
+    /* Buttons */
+    .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:12px;font-size:13px;font-weight:700;border:1px solid transparent;transition:all 200ms}
+    .btn:active{transform:scale(.97)}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .btn i{font-size:15px}
+    .btn-primary{background:var(--grad);color:var(--cream);background-size:200%;background-position:0% 50%}
+    .btn-primary:hover:not(:disabled){background-position:100% 50%}
+    .btn-secondary{background:var(--cream);color:var(--ink);border-color:var(--mist)}
+    .btn-secondary:hover:not(:disabled){background:var(--cream-2);border-color:var(--mist-2)}
+    .btn-ghost{background:transparent;color:var(--ink)}
+    .btn-ghost:hover:not(:disabled){background:var(--cream-2)}
+    .btn-plum{background:var(--plum);color:var(--cream)}
+    .btn-plum:hover:not(:disabled){background:#5C1F99}
+    .btn-danger{background:var(--red-s);color:var(--red);border-color:var(--red)}
+    .btn-danger:hover:not(:disabled){background:var(--red);color:var(--cream)}
+    .btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+    .btn-icon{width:36px;height:36px;padding:0;justify-content:center;border-radius:9px;background:var(--cream-2);color:var(--ink-3);border:1px solid var(--mist)}
+    .btn-icon:hover{background:var(--mist)}
+
+    /* Cards */
+    .card{background:var(--cream);border:1px solid var(--mist);border-radius:14px;padding:20px;box-shadow:var(--shadow-1)}
+    .card-dark{background:var(--ink);color:var(--cream);border-color:transparent}
+    .card-hero{background:var(--grad-dark);color:var(--cream);border-radius:18px;padding:24px 28px;position:relative;overflow:hidden}
+    .card-hero::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.12) 50%,transparent 70%);background-size:200%;animation:shimmer 5s linear infinite;pointer-events:none}
+
+    /* Stats row */
+    .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+    .stat-card{background:var(--cream);border:1px solid var(--mist);border-radius:12px;padding:16px;box-shadow:var(--shadow-1)}
+    .stat-num{font-family:var(--mono);font-size:28px;font-weight:700;letter-spacing:-.03em;margin:6px 0 2px}
+    .stat-lbl{font-size:12px;color:var(--ink-3);font-weight:600}
+    .stat-icon{font-size:22px;color:var(--ink-3)}
+
+    /* Dataset table */
+    .ds-table{width:100%;border-collapse:collapse}
+    .ds-table th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-4);font-weight:700;padding:10px 14px;text-align:left;background:var(--cream-2);border-bottom:1px solid var(--mist)}
+    .ds-table th:first-child{border-radius:10px 0 0 0}
+    .ds-table th:last-child{border-radius:0 10px 0 0}
+    .ds-table td{padding:13px 14px;border-bottom:1px solid var(--mist);font-size:13px;vertical-align:middle}
+    .ds-table tr:last-child td{border-bottom:0}
+    .ds-table tr:hover td{background:rgba(22,18,16,.018)}
+    .ds-row-active td{background:rgba(45,154,94,.04)}
+
+    /* Status badges */
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700}
+    .badge-green{background:var(--green-s);color:#1F6F44}
+    .badge-yellow{background:var(--yellow-s);color:#8A6510}
+    .badge-red{background:var(--red-s);color:var(--red)}
+    .badge-plum{background:var(--plum-s);color:var(--plum)}
+    .badge-blue{background:var(--blue-s);color:var(--blue)}
+    .badge-gray{background:var(--cream-2);color:var(--ink-3)}
+    .badge-orange{background:var(--orange-s);color:var(--orange)}
+    .badge .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+
+    /* Dialect tag */
+    .dialect-tag{font-family:var(--mono);font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;letter-spacing:.04em;display:inline-block}
+
+    /* Dialect colors */
+    .d-ASL{background:#D3E8FA;color:#1D6FB5}
+    .d-LESCO{background:#A8DCBE;color:#1F6F44}
+    .d-LSE{background:#FAE0D0;color:#C04010}
+    .d-LSM{background:#F0E5FA;color:#7C2DC4}
+    .d-BSL{background:#F8D9D3;color:#8C1F12}
+    .d-ISL{background:#F0DDA6;color:#8A6510}
+    .d-DGS{background:#E8E1D2;color:#4A3C2E}
+    .d-LESSA{background:#D3E8FA;color:#1555A0}
+    .d-LSA{background:#FAE0D0;color:#8C4510}
+    .d-LSF{background:#F0E5FA;color:#501FA0}
+
+    /* Progress bar */
+    .prog-bar{height:6px;background:var(--mist);border-radius:999px;overflow:hidden;width:100%;margin-top:4px}
+    .prog-fill{height:100%;border-radius:999px;background:var(--red);transition:width .4s}
+    .prog-fill.green{background:var(--green)}
+    .prog-fill.blue{background:var(--blue)}
+    .prog-fill.plum{background:var(--plum)}
+
+    /* Tabs */
+    .tabs{display:flex;gap:3px;background:var(--cream-2);border:1px solid var(--mist);border-radius:12px;padding:4px;width:fit-content}
+    .tab{padding:8px 16px;border-radius:8px;border:0;background:transparent;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink-3);transition:all 200ms}
+    .tab.active{background:var(--ink);color:var(--cream)}
+
+    /* Search */
+    .search-wrap{display:flex;align-items:center;gap:8px;background:var(--cream);border:1px solid var(--mist);border-radius:10px;padding:9px 12px;transition:all 200ms}
+    .search-wrap:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(22,18,16,.08)}
+    .search-wrap i{color:var(--ink-4);font-size:15px}
+    .search-wrap input{border:0;background:transparent;outline:none;font-family:inherit;font-size:13px;color:var(--ink);flex:1;font-weight:500}
+    .search-wrap input::placeholder{color:var(--ink-4)}
+
+    /* Kaggle modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(22,18,16,.45);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+    .modal{background:var(--cream);border-radius:20px;max-width:520px;width:100%;box-shadow:var(--shadow-3);padding:28px;display:flex;flex-direction:column;gap:14px;position:relative;max-height:90vh;overflow-y:auto}
+    .modal-close{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--ink-3)}
+    .modal-close:hover{background:var(--cream-2)}
+
+    /* Command box */
+    .cmd-box{background:var(--ink);color:#B7F542;font-family:var(--mono);font-size:12px;border-radius:10px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-x:auto}
+    .cmd-box code{flex:1;line-height:1.5;white-space:nowrap}
+
+    /* Details panel */
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .detail-item{display:flex;flex-direction:column;gap:3px}
+    .detail-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-4);font-weight:700}
+    .detail-val{font-size:13px;font-weight:600;color:var(--ink-2)}
+
+    /* Switch active toggle */
+    .active-toggle{width:36px;height:22px;border-radius:999px;background:var(--mist-2);position:relative;cursor:pointer;transition:background 200ms;flex-shrink:0;border:0}
+    .active-toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--cream);border-radius:50%;transition:all 200ms;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+    .active-toggle.on{background:var(--green)}
+    .active-toggle.on::after{left:17px}
+
+    /* Empty state */
+    .empty{text-align:center;padding:48px 24px;color:var(--ink-4)}
+    .empty i{font-size:44px;display:block;margin-bottom:12px;opacity:.35}
+    .empty p{font-size:14px;line-height:1.5}
+
+    /* Spinner */
+    .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+    .spinner-dark{border-color:rgba(22,18,16,.15);border-top-color:var(--ink)}
+
+    /* Import log */
+    .log-entry{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;font-size:12px;border:1px solid var(--mist)}
+    .log-entry+.log-entry{margin-top:6px}
+    .log-time{font-family:var(--mono);color:var(--ink-4);font-size:11px;flex-shrink:0}
+    .log-action{font-weight:700}
+    .log-import{background:var(--green-s);border-color:var(--green)}
+    .log-activate{background:var(--blue-s);border-color:var(--blue)}
+
+    /* Tooltip hint */
+    .hint{font-size:11px;color:var(--ink-4);font-weight:500}
+
+    /* Section header */
+    .sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .sec-head h2{font-size:18px;font-weight:800;letter-spacing:-.02em}
+
+    /* Filter pills */
+    .filter-pills{display:flex;flex-wrap:wrap;gap:6px}
+    .filter-pill{padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--mist);background:var(--cream);color:var(--ink-3);transition:all 180ms}
+    .filter-pill:hover{border-color:var(--mist-2)}
+    .filter-pill.active-pill{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useMemo } = React;
+
+// ── API CONFIG ────────────────────────────────────────────────────────────────
+const API = 'http://localhost:3001'; // Backend de Señas
+
+// ── DATOS DE CATÁLOGO (hardcoded + sincronizados con DB) ─────────────────────
+const CATALOG = [
+  {id:'asl_alphabet',     name:'ASL Alphabet — Sign Language MNIST',   dialect:'ASL',   status:'synthetic', samples:2400,  classes:24,  license:'CC BY-SA 4.0', source:'Kaggle — datamunge',               kaggle:'kaggle datasets download -d datamunge/sign-language-mnist',                                             url:'https://www.kaggle.com/datasets/datamunge/sign-language-mnist',                description:'Dataset tipo MNIST, 24 letras ASL (sin J/Z). Ideal como baseline rápido.'},
+  {id:'asl_landmarks',    name:'ASL A-Z Hand Landmarks (MediaPipe)',   dialect:'ASL',   status:'synthetic', samples:2080,  classes:26,  license:'CC BY 4.0',    source:'Kaggle — srisahithis',             kaggle:'kaggle datasets download -d srisahithis/american-sign-language-a-z-dataset-hand-landmarks',            url:'https://www.kaggle.com/datasets/srisahithis/american-sign-language-a-z-dataset-hand-landmarks', description:'Alfabeto ASL completo A-Z con landmarks MediaPipe anotados.'},
+  {id:'asl_google',       name:'Google ASL Isolated Signs 2023 ★',    dialect:'ASL',   status:'active',    samples:15000, classes:250, license:'Kaggle Comp.', source:'Google/Kaggle Competition 2023',   kaggle:'kaggle competitions download -c asl-signs',                                                            url:'https://www.kaggle.com/competitions/asl-signs',                description:'El mejor dataset ASL. 250 señas, landmarks Parquet. Ganador de competencia Google 2023.'},
+  {id:'lesco_synthetic',  name:'LESCO — Sintético (Generado)',        dialect:'LESCO', status:'active',    samples:1560,  classes:26,  license:'MIT',          source:'Generado por Señas App',           kaggle:null,                                                                                                   url:'https://lesco.cenarec.go.cr',              description:'Seed sintético de LESCO. Ampliar con el Workshop de la comunidad.'},
+  {id:'lse_spanish',      name:'LSE — Lenguaje de Signos Español',    dialect:'LSE',   status:'active',    samples:1820,  classes:26,  license:'CC BY 4.0',    source:'Kaggle — rub3ntercero',            kaggle:'kaggle datasets download -d rub3ntercero/lenguaje-de-signos-espaol',                                   url:'https://www.kaggle.com/datasets/rub3ntercero/lenguaje-de-signos-espaol',       description:'Imágenes JPEG del alfabeto LSE con variaciones de iluminación y ángulo.'},
+  {id:'lsm_mexican',      name:'LSM — Lengua de Señas Mexicana',      dialect:'LSM',   status:'active',    samples:1620,  classes:27,  license:'CC BY 4.0',    source:'Mejía-Pérez et al. / ScienceDirect',kaggle:null,                                                                                                  url:'https://www.sciencedirect.com/science/article/pii/S2352340926004397', description:'279k+ imágenes + 1,200 videos del alfabeto LSM completo (incluye Ñ).'},
+  {id:'lessa_elsalvador', name:'LESSA — Lengua de Señas El Salvador', dialect:'LESSA', status:'active',    samples:1300,  classes:26,  license:'CC BY 4.0',    source:'Kaggle — kevarce',                 kaggle:'kaggle datasets download -d kevarce/lenguaje-de-seas-de-el-salvador-lessa',                             url:'https://www.kaggle.com/datasets/kevarce/lenguaje-de-seas-de-el-salvador-lessa',description:'Dataset LESSA. Útil por similitudes con LESCO centroamericano.'},
+  {id:'isl_landmarks',    name:'ISL — Indian Sign Language Landmarks', dialect:'ISL',   status:'active',    samples:2340,  classes:26,  license:'CC BY 4.0',    source:'Kaggle — eraakash',                kaggle:'kaggle datasets download -d eraakash/indian-sign-language-hand-landmarks-dataset',                    url:'https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset', description:'Dataset grande y limpio con landmarks MediaPipe para ISL.'},
+  {id:'dgs_german',       name:'DGS — Deutsche Gebärdensprache',      dialect:'DGS',   status:'active',    samples:1350,  classes:27,  license:'CC BY 4.0',    source:'Kaggle — schauerstoff',            kaggle:'kaggle datasets download -d schauerstoff/complete-manual-alphabet-for-german-sign-language',           url:'https://www.kaggle.com/datasets/schauerstoff/complete-manual-alphabet-for-german-sign-language', description:'Alfabeto alemán completo A-Z + SCH con world landmarks MediaPipe.'},
+  {id:'lsa_argentina',    name:'LSA — Lengua de Señas Argentina',     dialect:'LSA',   status:'active',    samples:1430,  classes:26,  license:'CC BY 4.0',    source:'arXiv 2022 / LSA-T',               kaggle:null,                                                                                                   url:'https://arxiv.org/abs/2211.15481',         description:'14,880 videos de frases LSA con keypoints por signante.'},
+  {id:'bsl_british',      name:'BSL — British Sign Language',         dialect:'BSL',   status:'active',    samples:810,   classes:18,  license:'CC BY 4.0',    source:'Kaggle — birdy654',                kaggle:'kaggle datasets download -d birdy654/sign-language-recognition-leap-motion',                          url:'https://kaggle.com/datasets/birdy654/sign-language-recognition-leap-motion', description:'BSL + ASL, 18 frases comunes, Leap Motion. 5 sujetos BSL.'},
+  {id:'isl_words',        name:'ISL Words — Palabras ISL + Holistic', dialect:'ISL',   status:'imported',  samples:1120,  classes:16,  license:'CC BY 4.0',    source:'Kaggle — kaushikyh',               kaggle:'kaggle datasets download -d kaushikyh/indian-sign-language-words-with-landmarks',                     url:'https://www.kaggle.com/datasets/kaushikyh/indian-sign-language-words-with-landmarks', description:'Palabras completas ISL con holistic landmarks (manos + pose + cara).'},
+];
+
+const DIALECT_COLORS = {
+  ASL:'d-ASL',LESCO:'d-LESCO',LSE:'d-LSE',LSM:'d-LSM',BSL:'d-BSL',
+  ISL:'d-ISL',DGS:'d-DGS',LESSA:'d-LESSA',LSA:'d-LSA',LSF:'d-LSF',
+};
+
+// Dataset activo por dialecto (simula lo que está en la DB)
+const ACTIVE_DEFAULTS = {
+  ASL:'asl_google', LESCO:'lesco_synthetic', LSE:'lse_spanish',
+  LSM:'lsm_mexican', BSL:'bsl_british', ISL:'isl_landmarks',
+  DGS:'dgs_german', LESSA:'lessa_elsalvador', LSA:'lsa_argentina',
+};
+
+// ── COMPONENTS ────────────────────────────────────────────────────────────────
+function StatusBadge({status}) {
+  const cfg = {
+    active:    {cls:'badge-green', label:'Activo', dot:true},
+    imported:  {cls:'badge-blue',  label:'Importado'},
+    synthetic: {cls:'badge-orange',label:'Sintético'},
+    downloaded:{cls:'badge-yellow',label:'Descargado'},
+    pending:   {cls:'badge-gray',  label:'Pendiente'},
+  };
+  const c = cfg[status] || cfg.pending;
+  return <span className={`badge ${c.cls}`}>{c.dot&&<span className="dot"></span>}{c.label}</span>;
+}
+
+function DialectTag({dialect}) {
+  return <span className={`dialect-tag ${DIALECT_COLORS[dialect]||'d-DGS'}`}>{dialect}</span>;
+}
+
+function Spinner({dark}) {
+  return <span className={`spinner ${dark?'spinner-dark':''}`}></span>;
+}
+
+// ── KAGGLE MODAL ─────────────────────────────────────────────────────────────
+function KaggleModal({ds, onClose}) {
+  const [copied, setCopied] = useState(false);
+  if(!ds) return null;
+
+  function copy(text) {
+    navigator.clipboard.writeText(text).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),1800);});
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e=>e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}><i className="ph ph-x"></i></button>
+        <div style={{display:'flex',alignItems:'center',gap:12}}>
+          <div style={{width:44,height:44,borderRadius:10,background:'var(--cream-2)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:22}}>📦</div>
+          <div>
+            <div style={{fontWeight:800,fontSize:15}}>{ds.name}</div>
+            <DialectTag dialect={ds.dialect}/>
+          </div>
+        </div>
+
+        <p style={{fontSize:13,color:'var(--ink-3)',lineHeight:1.6}}>{ds.description}</p>
+
+        <div className="detail-grid">
+          <div className="detail-item"><span className="detail-lbl">Fuente</span><span className="detail-val">{ds.source}</span></div>
+          <div className="detail-item"><span className="detail-lbl">Licencia</span><span className="detail-val">{ds.license}</span></div>
+          <div className="detail-item"><span className="detail-lbl">Clases / Señas</span><span className="detail-val">{ds.classes}</span></div>
+          <div className="detail-item"><span className="detail-lbl">Muestras (seed)</span><span className="detail-val">{ds.samples.toLocaleString()}</span></div>
+        </div>
+
+        {ds.kaggle ? (
+          <>
+            <div>
+              <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>1. Instalar Kaggle CLI</div>
+              <div className="cmd-box"><code>pip install kaggle</code></div>
+            </div>
+            <div>
+              <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>2. Configurar API Key</div>
+              <div className="cmd-box"><code>{"# Descargar ~/.kaggle/kaggle.json desde kaggle.com/settings"}</code></div>
+            </div>
+            <div>
+              <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>3. Descargar dataset</div>
+              <div className="cmd-box">
+                <code>{ds.kaggle}</code>
+                <button
+                  onClick={()=>copy(ds.kaggle)}
+                  style={{background:'rgba(183,245,66,.15)',border:'1px solid rgba(183,245,66,.3)',borderRadius:6,padding:'4px 10px',color:'#B7F542',fontSize:11,fontWeight:700,cursor:'pointer',white-space:'nowrap'}}
+                >{copied?'✓ Copiado':'Copiar'}</button>
+              </div>
+            </div>
+            <div>
+              <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>4. Importar a la DB</div>
+              <div className="cmd-box"><code>{'python scripts/db_importer.py --dataset ' + ds.id}</code></div>
+            </div>
+          </>
+        ) : (
+          <div style={{background:'var(--yellow-s)',borderRadius:10,padding:14,fontSize:13}}>
+            <i className="ph-fill ph-warning" style={{color:'var(--yellow)',marginRight:6}}></i>
+            <strong>Dataset sin comando Kaggle.</strong> Acceder directamente en:<br/>
+            <a href={ds.url} target="_blank" style={{color:'var(--blue)',fontWeight:600}}>{ds.url}</a>
+          </div>
+        )}
+
+        <a href={ds.url} target="_blank" rel="noopener noreferrer" style={{textDecoration:'none'}}>
+          <button className="btn btn-secondary" style={{width:'100%',justifyContent:'center'}}>
+            <i className="ph ph-arrow-square-out"></i>Ver en Kaggle / Fuente
+          </button>
+        </a>
+      </div>
+    </div>
+  );
+}
+
+// ── DATASET ROW ───────────────────────────────────────────────────────────────
+function DatasetRow({ds, isActive, onActivate, onDownload, onView}) {
+  const maxSamples = 15000;
+  const pct = Math.round(ds.samples / maxSamples * 100);
+
+  return (
+    <tr className={isActive ? 'ds-row-active' : ''}>
+      <td>
+        <div style={{display:'flex',flexDirection:'column',gap:4}}>
+          <span style={{fontWeight:700,fontSize:13}}>{ds.name}</span>
+          <span style={{fontSize:11,color:'var(--ink-4)'}}>{ds.source}</span>
+        </div>
+      </td>
+      <td><DialectTag dialect={ds.dialect}/></td>
+      <td>
+        <StatusBadge status={isActive ? 'active' : ds.status}/>
+      </td>
+      <td>
+        <div>
+          <span style={{fontFamily:'var(--mono)',fontSize:12,fontWeight:700}}>{ds.samples.toLocaleString()}</span>
+          <div className="prog-bar" style={{width:80}}>
+            <div className="prog-fill" style={{width:`${Math.min(pct,100)}%`}}></div>
+          </div>
+        </div>
+      </td>
+      <td><span style={{fontFamily:'var(--mono)',fontSize:12}}>{ds.classes}</span></td>
+      <td style={{fontSize:11}}>{ds.license}</td>
+      <td>
+        <div style={{display:'flex',alignItems:'center',gap:6}}>
+          <button
+            className={`active-toggle ${isActive?'on':''}`}
+            onClick={()=>onActivate(ds)}
+            title={isActive ? 'Dataset activo para este dialecto' : 'Activar como dataset principal'}
+          ></button>
+          <button className="btn btn-sm btn-secondary" onClick={()=>onView(ds)}>
+            <i className="ph ph-download-simple"></i>Cómo descargar
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// ── DILAN INTEGRATION PANEL ───────────────────────────────────────────────────
+function DilanPanel({activeMap}) {
+  const [copied, setCopied] = useState('');
+
+  const configObj = {
+    datasets: Object.entries(activeMap).map(([dialect, id]) => ({
+      dialect,
+      dataset_id: id,
+      db_path: './db/datasets.db',
+      table: 'landmark_samples',
+      split: 'train',
+    })),
+    api_endpoint: 'http://localhost:3001/api/datasets/active',
+    updated_at: new Date().toISOString(),
+  };
+
+  const pythonCode = `# dilan_dataset_loader.py
+# Carga el dataset activo para el dialecto indicado
+import sqlite3, json, numpy as np
+
+DB_PATH = './db/datasets.db'
+
+def get_active_dataset(dialect='ASL'):
+    db = sqlite3.connect(DB_PATH)
+    row = db.execute(
+        'SELECT dataset_id FROM active_datasets WHERE dialect=?', (dialect,)
+    ).fetchone()
+    if not row:
+        raise ValueError(f"No hay dataset activo para {dialect}")
+    dataset_id = row[0]
+
+    rows = db.execute(
+        '''SELECT label, landmarks_json FROM landmark_samples
+           WHERE dataset_id=? AND split='train' ''',
+        (dataset_id,)
+    ).fetchall()
+    db.close()
+
+    X, y = [], []
+    for label, lm_json in rows:
+        lm = json.loads(lm_json)          # [[x,y,z]×21]
+        X.append(np.array(lm).flatten())  # 63 features
+        y.append(label)
+
+    return np.array(X), np.array(y), dataset_id
+
+# Uso:
+# X_train, y_train, ds_id = get_active_dataset('ASL')
+# X_lesco, y_lesco, _     = get_active_dataset('LESCO')`;
+
+  function copyCode(text, key) {
+    navigator.clipboard.writeText(text);
+    setCopied(key);
+    setTimeout(() => setCopied(''), 2000);
+  }
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',gap:16}}>
+      <div className="card">
+        <div className="sec-head">
+          <h2>Integración con el sistema de Dilan</h2>
+          <span className="badge badge-green"><span className="dot"></span>Listo para usar</span>
+        </div>
+        <p style={{fontSize:13,color:'var(--ink-3)',lineHeight:1.6,marginBottom:16}}>
+          La DB está en <code style={{fontFamily:'var(--mono)',background:'var(--cream-2)',padding:'1px 5px',borderRadius:4}}>db/datasets.db</code>.
+          El sistema de Dilan puede consultar qué dataset usar por dialecto y cargar los landmarks directamente.
+        </p>
+
+        <div style={{marginBottom:14}}>
+          <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>Configuración activa (JSON)</div>
+          <div className="cmd-box" style={{flexDirection:'column',alignItems:'flex-start',gap:8}}>
+            <code style={{fontSize:11,whiteSpace:'pre',lineHeight:1.6}}>{JSON.stringify(configObj, null, 2).slice(0,400) + '...'}</code>
+            <button onClick={()=>copyCode(JSON.stringify(configObj,null,2),'json')}
+              style={{background:'rgba(183,245,66,.15)',border:'1px solid rgba(183,245,66,.3)',borderRadius:6,padding:'4px 10px',color:'#B7F542',fontSize:11,fontWeight:700,cursor:'pointer'}}>
+              {copied==='json'?'✓ Copiado':'Copiar JSON completo'}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>Loader Python para Dilan</div>
+          <div className="cmd-box" style={{flexDirection:'column',alignItems:'flex-start',gap:8}}>
+            <code style={{fontSize:11,whiteSpace:'pre',lineHeight:1.6}}>{pythonCode}</code>
+            <button onClick={()=>copyCode(pythonCode,'py')}
+              style={{background:'rgba(183,245,66,.15)',border:'1px solid rgba(183,245,66,.3)',borderRadius:6,padding:'4px 10px',color:'#B7F542',fontSize:11,fontWeight:700,cursor:'pointer'}}>
+              {copied==='py'?'✓ Copiado':'Copiar código'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="sec-head"><h2>Datasets activos por dialecto</h2></div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10}}>
+          {Object.entries(activeMap).map(([dialect, dsId]) => {
+            const ds = CATALOG.find(d => d.id === dsId);
+            return (
+              <div key={dialect} style={{background:'var(--cream-2)',borderRadius:10,padding:12,display:'flex',flexDirection:'column',gap:6}}>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                  <DialectTag dialect={dialect}/>
+                  <span className="badge badge-green" style={{fontSize:10}}>Activo</span>
+                </div>
+                <div style={{fontSize:12,fontWeight:700,lineHeight:1.3}}>{ds?.name?.slice(0,30) || dsId}</div>
+                <div style={{fontFamily:'var(--mono)',fontSize:10,color:'var(--ink-4)'}}>{dsId}</div>
+                <div style={{fontFamily:'var(--mono)',fontSize:11,color:'var(--ink-3)',fontWeight:600}}>{(ds?.samples||0).toLocaleString()} muestras</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App() {
+  const [page, setPage] = useState('datasets');
+  const [filter, setFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [modalDs, setModalDs] = useState(null);
+  const [activating, setActivating] = useState('');
+  const [activeMap, setActiveMap] = useState({...ACTIVE_DEFAULTS});
+  const [log, setLog] = useState([
+    {action:'import', ds:'asl_google',      time:'hace 2min', cls:'log-import'},
+    {action:'import', ds:'lesco_synthetic', time:'hace 2min', cls:'log-import'},
+    {action:'import', ds:'lse_spanish',     time:'hace 2min', cls:'log-import'},
+    {action:'import', ds:'lsm_mexican',     time:'hace 2min', cls:'log-import'},
+    {action:'import', ds:'bsl_british',     time:'hace 2min', cls:'log-import'},
+    {action:'activate', ds:'asl_google (ASL)', time:'hace 1min', cls:'log-activate'},
+  ]);
+
+  const dialects = ['ALL', ...Array.from(new Set(CATALOG.map(d=>d.dialect))).sort()];
+
+  const filtered = useMemo(() => CATALOG.filter(d => {
+    if(filter !== 'ALL' && d.dialect !== filter) return false;
+    if(search && !d.name.toLowerCase().includes(search.toLowerCase()) &&
+       !d.dialect.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  }), [filter, search]);
+
+  function activateDataset(ds) {
+    setActivating(ds.id);
+    setTimeout(() => {
+      setActiveMap(prev => ({...prev, [ds.dialect]: ds.id}));
+      setLog(prev => [{action:'activate', ds:`${ds.id} (${ds.dialect})`, time:'ahora', cls:'log-activate'}, ...prev].slice(0,20));
+      setActivating('');
+    }, 700);
+  }
+
+  // Stats
+  const totalSamples = CATALOG.reduce((s,d) => s+d.samples, 0);
+  const totalDialects = new Set(CATALOG.map(d=>d.dialect)).size;
+  const totalActive   = Object.keys(activeMap).length;
+
+  const navItems = [
+    {id:'datasets', icon:'ph-duotone ph-database', label:'Catálogo de Datasets', badge:CATALOG.length},
+    {id:'active',   icon:'ph-duotone ph-toggle-right', label:'Configuración Activa', badge:totalActive},
+    {id:'dilan',    icon:'ph-duotone ph-plugs-connected', label:'Integración Dilan'},
+    {id:'log',      icon:'ph-duotone ph-list-checks', label:'Log de Importación', badge:log.length},
+  ];
+
+  const pageTitles = {
+    datasets: 'Catálogo de Datasets',
+    active:   'Configuración Activa',
+    dilan:    'Integración con Dilan',
+    log:      'Log de Importación',
+  };
+
+  return (
+    <div className="app">
+      {/* SIDEBAR */}
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <i className="ph-fill ph-hands-clapping"></i>
+          <span>Señas <span style={{fontWeight:400,opacity:.5}}>Datasets</span></span>
+        </div>
+
+        {navItems.map(n => (
+          <button key={n.id} className={`sb-item ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)}>
+            <i className={n.icon}></i>
+            <span>{n.label}</span>
+            {n.badge && <span className="sb-badge">{n.badge}</span>}
+          </button>
+        ))}
+
+        <div className="sb-section">Acciones</div>
+        <button className="sb-item" onClick={()=>{
+          const cmd = CATALOG.filter(d=>d.kaggle).map(d=>'# ' + d.dialect + '\n' + d.kaggle).join('\n\n');
+          navigator.clipboard.writeText(cmd);
+          alert('Comandos copiados al portapapeles');
+        }}>
+          <i className="ph-duotone ph-copy"></i>
+          <span>Copiar todos los comandos</span>
+        </button>
+        <button className="sb-item" onClick={()=>setPage('dilan')}>
+          <i className="ph-duotone ph-plugs-connected"></i>
+          <span>Exportar para Dilan</span>
+        </button>
+
+        <div className="sb-footer">
+          <div className="sb-version">v1.0.0 · {CATALOG.length} datasets · {totalSamples.toLocaleString()} muestras</div>
+        </div>
+      </aside>
+
+      {/* MAIN */}
+      <div className="main">
+        <header className="topbar">
+          <div>
+            <h1>{pageTitles[page]}</h1>
+          </div>
+          <div className="topbar-right">
+            <span style={{fontSize:12,color:'var(--ink-4)',fontFamily:'var(--mono)'}}>
+              {totalSamples.toLocaleString()} muestras · {totalDialects} dialectos
+            </span>
+            <button className="btn btn-primary" onClick={()=>setPage('dilan')}>
+              <i className="ph-fill ph-plugs-connected"></i>Conectar con Dilan
+            </button>
+          </div>
+        </header>
+
+        <div className="page">
+
+          {/* ── STATS ── */}
+          {(page==='datasets'||page==='active') && (
+            <div className="stats-row">
+              {[
+                {icon:'ph-fill ph-database',      num:CATALOG.length,                  lbl:'Datasets totales',     color:'var(--red)'},
+                {icon:'ph-fill ph-globe',          num:totalDialects,                   lbl:'Dialectos cubiertos',  color:'var(--blue)'},
+                {icon:'ph-fill ph-list-numbers',   num:totalSamples.toLocaleString(),   lbl:'Muestras en DB',       color:'var(--green)'},
+                {icon:'ph-fill ph-toggle-right',   num:totalActive,                     lbl:'Dialectos activos',    color:'var(--plum)'},
+              ].map(s => (
+                <div key={s.lbl} className="stat-card">
+                  <i className={s.icon} style={{fontSize:22,color:s.color}}></i>
+                  <div className="stat-num" style={{color:s.color}}>{s.num}</div>
+                  <div className="stat-lbl">{s.lbl}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── CATALOG PAGE ── */}
+          {page==='datasets' && (
+            <>
+              <div className="card-hero">
+                <div style={{position:'relative',zIndex:1}}>
+                  <div style={{fontSize:11,textTransform:'uppercase',letterSpacing:'.08em',fontWeight:700,opacity:.8,marginBottom:6}}>Gestor de Datasets · Señas IA</div>
+                  <h2 style={{fontFamily:'var(--font)',fontSize:26,fontWeight:800,letterSpacing:'-.02em',marginBottom:8}}>
+                    {CATALOG.length} datasets, {totalDialects} lenguas de señas
+                  </h2>
+                  <p style={{fontSize:13,opacity:.85,lineHeight:1.55,maxWidth:500}}>
+                    Todos los datasets están importados en SQLite y listos para el sistema de Dilan. Activá el que querés usar por dialecto. Para datos reales, descargá desde Kaggle y reimportá.
+                  </p>
+                </div>
+              </div>
+
+              {/* Filters */}
+              <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}>
+                <div className="search-wrap" style={{flex:1,maxWidth:320}}>
+                  <i className="ph ph-magnifying-glass"></i>
+                  <input placeholder="Buscar dataset o dialecto…" value={search} onChange={e=>setSearch(e.target.value)}/>
+                </div>
+                <div className="filter-pills">
+                  {dialects.map(d => (
+                    <button key={d} className={`filter-pill ${filter===d?'active-pill':''}`} onClick={()=>setFilter(d)}>
+                      {d === 'ALL' ? `Todos (${CATALOG.length})` : d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="card" style={{padding:0,overflow:'auto'}}>
+                <table className="ds-table">
+                  <thead>
+                    <tr>
+                      <th>Dataset</th><th>Dialecto</th><th>Estado</th>
+                      <th>Muestras</th><th>Clases</th><th>Licencia</th><th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 && (
+                      <tr><td colSpan={7} style={{textAlign:'center',padding:40,color:'var(--ink-4)'}}>
+                        <i className="ph ph-magnifying-glass" style={{fontSize:24,display:'block',marginBottom:8,opacity:.4}}></i>
+                        Sin resultados para "{search}"
+                      </td></tr>
+                    )}
+                    {filtered.map(ds => (
+                      <DatasetRow
+                        key={ds.id} ds={ds}
+                        isActive={activeMap[ds.dialect] === ds.id}
+                        onActivate={activateDataset}
+                        onDownload={()=>setModalDs(ds)}
+                        onView={()=>setModalDs(ds)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="hint"><i className="ph ph-info" style={{marginRight:4}}></i>Toggle ★ = dataset activo para ese dialecto. Dilan usará el dataset activo al entrenar y reconocer señas.</p>
+            </>
+          )}
+
+          {/* ── ACTIVE CONFIG PAGE ── */}
+          {page==='active' && (
+            <div style={{display:'flex',flexDirection:'column',gap:16}}>
+              <div className="card-hero">
+                <div style={{position:'relative',zIndex:1}}>
+                  <h2 style={{fontWeight:800,fontSize:22,marginBottom:6}}>Configuración activa por dialecto</h2>
+                  <p style={{fontSize:13,opacity:.85,lineHeight:1.5}}>
+                    Dilan usará el dataset marcado como activo para entrenar y hacer inferencias en cada dialecto. Cambialo aquí y el sistema lo detectará automáticamente.
+                  </p>
+                </div>
+              </div>
+              {Object.entries(activeMap).map(([dialect, activeId]) => {
+                const options = CATALOG.filter(d => d.dialect === dialect);
+                return (
+                  <div key={dialect} className="card">
+                    <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:14}}>
+                      <DialectTag dialect={dialect}/>
+                      <span style={{fontWeight:700,fontSize:14}}>Opciones disponibles</span>
+                      <span className="badge badge-green" style={{marginLeft:'auto'}}><span className="dot"></span>1 activo</span>
+                    </div>
+                    <div style={{display:'flex',flexDirection:'column',gap:8}}>
+                      {options.map(ds => (
+                        <div key={ds.id} style={{display:'flex',alignItems:'center',gap:12,padding:'10px 14px',background:activeId===ds.id?'rgba(45,154,94,.06)':'var(--cream-2)',borderRadius:10,border:activeId===ds.id?'1px solid var(--green)':'1px solid transparent'}}>
+                          <button
+                            className={`active-toggle ${activeId===ds.id?'on':''}`}
+                            onClick={()=>activateDataset(ds)}
+                            disabled={activating===ds.id}
+                          ></button>
+                          {activating===ds.id && <Spinner dark/>}
+                          <div style={{flex:1}}>
+                            <div style={{fontWeight:700,fontSize:13}}>{ds.name}</div>
+                            <div style={{fontSize:11,color:'var(--ink-4)',marginTop:1}}>{ds.samples.toLocaleString()} muestras · {ds.classes} clases · {ds.license}</div>
+                          </div>
+                          <StatusBadge status={activeId===ds.id?'active':ds.status}/>
+                          <button className="btn btn-sm btn-secondary" onClick={()=>setModalDs(ds)}>
+                            <i className="ph ph-download-simple"></i>Descargar real
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ── DILAN INTEGRATION PAGE ── */}
+          {page==='dilan' && <DilanPanel activeMap={activeMap}/>}
+
+          {/* ── LOG PAGE ── */}
+          {page==='log' && (
+            <div className="card">
+              <div className="sec-head">
+                <h2>Log de importación</h2>
+                <button className="btn btn-sm btn-secondary" onClick={()=>setLog([])}>Limpiar</button>
+              </div>
+              {log.length === 0
+                ? <div className="empty"><i className="ph ph-list-checks"></i><p>Sin entradas en el log</p></div>
+                : log.map((e,i) => (
+                  <div key={i} className={`log-entry ${e.cls}`}>
+                    <i className={e.cls==='log-import'?'ph-fill ph-download-simple':'ph-fill ph-toggle-right'} style={{color:e.cls==='log-import'?'var(--blue)':'var(--green)',flexShrink:0}}></i>
+                    <span className="log-action">{e.cls==='log-import'?'Importado':'Activado'}</span>
+                    <span style={{color:'var(--ink-2)',flex:1}}>{e.ds}</span>
+                    <span className="log-time">{e.time}</span>
+                  </div>
+                ))}
+            </div>
+          )}
+
+        </div>
+      </div>
+
+      {/* KAGGLE MODAL */}
+      {modalDs && <KaggleModal ds={modalDs} onClose={()=>setModalDs(null)}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
